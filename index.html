@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#040914">
+  <title>SYSTEM // プレイヤー管理ウィンドウ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sys-bg: #040914;
+      --sys-panel: rgba(7, 20, 44, 0.88);
+      --sys-primary: #00e5ff;
+      --sys-primary-dim: rgba(0, 229, 255, 0.2);
+      --sys-primary-glow: rgba(0, 229, 255, 0.55);
+      --sys-secondary: #2979ff;
+      --sys-text: #e0f7fa;
+      --sys-muted: #78909c;
+      --sys-danger: #ff1744;
+      --sys-danger-glow: rgba(255, 23, 68, 0.65);
+    }
+
+    body {
+      background-color: var(--sys-bg);
+      color: var(--sys-text);
+      font-family: 'Noto Sans JP', sans-serif;
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(0, 229, 255, 0.12) 0%, transparent 60%),
+        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', 'Noto Sans JP', sans-serif;
+    }
+
+    /* システムウィンドウの基本フレーム */
+    .sys-window {
+      background: var(--sys-panel);
+      border: 1px solid var(--sys-primary);
+      box-shadow: 
+        0 0 18px rgba(0, 229, 255, 0.22),
+        inset 0 0 24px rgba(0, 229, 255, 0.08);
+      backdrop-filter: blur(10px);
+      position: relative;
+      transition: all 0.3s ease;
+    }
+
+    /* 四隅のサイバー装飾 */
+    .sys-window::before,
+    .sys-window::after {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: #84ffff;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .sys-window::before {
+      top: -2px;
+      left: -2px;
+      border-width: 2px 0 0 2px;
+    }
+    .sys-window::after {
+      bottom: -2px;
+      right: -2px;
+      border-width: 0 2px 2px 0;
+    }
+
+    /* ペナルティ（緊急警告）モード */
+    body.penalty-mode {
+      --sys-primary: #ff1744;
+      --sys-primary-dim: rgba(255, 23, 68, 0.25);
+      --sys-primary-glow: rgba(255, 23, 68, 0.75);
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(255, 23, 68, 0.22) 0%, transparent 65%),
+        linear-gradient(rgba(255, 23, 68, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 23, 68, 0.05) 1px, transparent 1px);
+    }
+
+    body.penalty-mode .sys-window {
+      background: rgba(38, 6, 14, 0.92);
+      border-color: #ff1744;
+      box-shadow: 
+        0 0 25px rgba(255, 23, 68, 0.45),
+        inset 0 0 30px rgba(255, 23, 68, 0.15);
+      animation: pulse-danger 2s infinite;
+    }
+
+    body.penalty-mode .sys-window::before,
+    body.penalty-mode .sys-window::after {
+      border-color: #ff8a80;
+    }
+
+    @keyframes pulse-danger {
+      0%, 100% { box-shadow: 0 0 20px rgba(255, 23, 68, 0.4), inset 0 0 20px rgba(255, 23, 68, 0.15); }
+      50% { box-shadow: 0 0 35px rgba(255, 23, 68, 0.8), inset 0 0 35px rgba(255, 23, 68, 0.3); }
+    }
+
+    .text-glow {
+      text-shadow: 0 0 10px var(--sys-primary-glow);
+    }
+
+    .btn-sys {
+      background: linear-gradient(180deg, rgba(0, 229, 255, 0.18) 0%, rgba(0, 145, 234, 0.25) 100%);
+      border: 1px solid var(--sys-primary);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.25);
+      transition: all 0.15s ease;
+    }
+    .btn-sys:active {
+      transform: scale(0.97);
+      background: rgba(0, 229, 255, 0.35);
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, rgba(255, 23, 68, 0.25) 0%, rgba(213, 0, 0, 0.35) 100%);
+      border: 1px solid #ff1744;
+      box-shadow: 0 0 14px rgba(255, 23, 68, 0.45);
+    }
+
+    /* カスタムチェックボックス */
+    .quest-check {
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--sys-primary);
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .quest-check:checked {
+      background: var(--sys-primary);
+      box-shadow: 0 0 12px var(--sys-primary-glow);
+    }
+    .quest-check:checked::after {
+      content: '✓';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #040914;
+      font-weight: 900;
+      font-size: 16px;
+    }
+
+    /* 通知トーストアニメーション */
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* スクロールバー非表示（スッキリさせるため） */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #040914;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 229, 255, 0.3);
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body class="pb-20 select-none">
+
+  <!-- システム通知トースト表示エリア -->
+  <div id="toast-container" class="fixed top-3 left-0 right-0 z-50 flex flex-col items-center gap-2 px-4 pointer-events-none"></div>
+
+  <!-- メインコンテナ -->
+  <div class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ヘッダーバー -->
+    <header class="flex items-center justify-between border-b border-cyan-500/30 pb-2.5">
+      <div class="flex items-center gap-2">
+        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        <span class="font-tech text-xs tracking-widest text-cyan-300 font-bold">SYSTEM // VER 2.6</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- サウンド切替ボタン -->
+        <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 text-xs flex items-center gap-1 active:scale-95" title="システム効果音">
+          <span id="sound-icon">🔊</span>
+          <span class="hidden sm:inline">効果音</span>
+        </button>
+        <!-- 設定・管理モーダルボタン -->
+        <button onclick="openSettingsModal()" class="p-2 rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 text-xs flex items-center gap-1 active:scale-95">
+          <span>⚙️</span>
+          <span>設定</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ペナルティ警告バナー（ペナルティ発生時のみ表示） -->
+    <section id="penalty-section" class="hidden sys-window rounded-xl p-4 border-red-500">
+      <div class="flex items-center gap-2 text-red-400 font-bold text-sm mb-2">
+        <span class="text-lg animate-bounce">⚠️</span>
+        <span class="tracking-wider">[警告] ペナルティクエスト発生</span>
+      </div>
+      <p class="text-xs text-red-100/90 leading-relaxed mb-3">
+        前回のデイリークエストが未達成のまま日付が更新されました。ペナルティを完了するまで通常の成長システムは制限されます。
+      </p>
+      <div class="bg-red-950/60 border border-red-500/50 rounded-lg p-3 mb-3">
+        <div class="text-[11px] text-red-300 mb-1">課せられたペナルティ課題：</div>
+        <div id="penalty-task-text" class="font-bold text-sm text-white">プランク 3分間 または 追加ランニング 3km</div>
+      </div>
+      <button onclick="completePenalty()" class="w-full py-3 rounded-lg btn-danger text-white font-bold text-sm tracking-wider active:scale-95 transition">
+        ペナルティ完了を報告する
+      </button>
+    </section>
+
+    <!-- 1. ステータスウィンドウ -->
+    <section class="sys-window rounded-xl p-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2 mb-3">
+        <h2 class="text-sm font-bold tracking-widest text-cyan-300 text-glow flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-4 bg-cyan-400"></span>
+          ステータス
+        </h2>
+        <span id="current-date-badge" class="font-tech text-[11px] text-cyan-400/80"></span>
+      </div>
+
+      <!-- レベル・名前・称号 -->
+      <div class="flex items-end justify-between mb-4">
+        <div>
+          <div class="text-[11px] text-cyan-400/80 mb-0.5">PLAYER NAME</div>
+          <div class="flex items-center gap-2">
+            <span id="display-name" class="text-xl font-black tracking-wide text-white">プレイヤー</span>
+            <button onclick="openSettingsModal()" class="text-xs text-cyan-400/70 hover:text-cyan-300">✎</button>
+          </div>
+          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 text-cyan-200">
+              称号: <strong id="display-title" class="text-white">目覚めし者</strong>
+            </span>
+            <span class="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-400/40 text-blue-200">
+              職業: <strong id="display-job" class="text-white">なし</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="text-right">
+          <div class="text-[10px] font-tech text-cyan-400 tracking-widest">LEVEL</div>
+          <div id="display-level" class="font-tech text-4xl font-black text-cyan-300 text-glow leading-none">1</div>
+        </div>
+      </div>
+
+      <!-- EXPバー -->
+      <div class="mb-4">
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-cyan-300 font-tech">EXP</span>
+          <span class="font-tech text-cyan-100"><span id="display-exp">0</span> / <span id="display-next-exp">100</span></span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-cyan-500/40 p-0.5">
+          <div id="exp-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- HP / MP / 疲労度 -->
+      <div class="grid grid-cols-3 gap-2 mb-4 bg-slate-950/60 p-2.5 rounded-lg border border-cyan-500/20">
+        <div>
+          <div class="flex justify-between text-[10px] text-emerald-400 font-tech mb-1">
+            <span>HP</span>
+            <span id="display-hp">100/100</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hp-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-sky-400 font-tech mb-1">
+            <span>MP</span>
+            <span id="display-mp">50/50</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="mp-bar" class="h-full bg-sky-400 transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-amber-400 font-tech mb-1">
+            <span>疲労度</span>
+            <span id="display-fatigue">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="fatigue-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4大能力値パラメータ（知力・筋力・体力・精神力） -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-cyan-300/90 font-bold">能力値パラメータ</span>
+          <div id="stat-points-badge" class="hidden px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300 text-cyan-200 text-xs font-bold animate-pulse">
+            残りポイント: <span id="display-points" class="font-tech text-white text-sm">0</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- 筋力 -->
+          <div class="bg-slate-900/75 border border-cyan-500/30 rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-cyan-400/80">筋力 <span class="font-tech text-[9px]">STR</span></div>
+              <div id="stat-str" class="font-tech text-xl font-bold text-white">10</div>
+            </div>
+            <button onclick="allocateStat('str')" class="stat-plus-btn hidden w-8 h-8 rounded-lg btn-sys text-cyan-200 font-black text-lg flex items-center justify-center">+</button>
+          </div>
+
+          <!-- 知力 -->
+          <div class="bg-slate-900/75 border border-cyan-500/30 rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-cyan-400/80">知力 <span class="font-tech text-[9px]">INT</span></div>
+              <div id="stat-int" class="font-tech text-xl font-bold text-white">10</div>
+            </div>
+            <button onclick="allocateStat('int')" class="stat-plus-btn hidden w-8 h-8 rounded-lg btn-sys text-cyan-200 font-black text-lg flex items-center justify-center">+</button>
+          </div>
+
+          <!-- 体力 -->
+          <div class="bg-slate-900/75 border border-cyan-500/30 rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-cyan-400/80">体力 <span class="font-tech text-[9px]">VIT</span></div>
+              <div id="stat-vit" class="font-tech text-xl font-bold text-white">10</div>
+            </div>
+            <button onclick="allocateStat('vit')" class="stat-plus-btn hidden w-8 h-8 rounded-lg btn-sys text-cyan-200 font-black text-lg flex items-center justify-center">+</button>
+          </div>
+
+          <!-- 精神力 -->
+          <div class="bg-slate-900/75 border border-cyan-500/30 rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-cyan-400/80">精神力 <span class="font-tech text-[9px]">WIL</span></div>
+              <div id="stat-wil" class="font-tech text-xl font-bold text-white">10</div>
+            </div>
+            <button onclick="allocateStat('wil')" class="stat-plus-btn hidden w-8 h-8 rounded-lg btn-sys text-cyan-200 font-black text-lg flex items-center justify-center">+</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. デイリークエストウィンドウ -->
+    <section class="sys-window rounded-xl p-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2 mb-3">
+        <div>
+          <div class="text-[10px] text-cyan-400 tracking-wider font-bold">[クエスト情報]</div>
+          <h2 class="text-sm font-bold tracking-wider text-white text-glow">デイリークエスト：弱者の成長</h2>
+        </div>
+        <div class="text-right">
+          <div class="text-[10px] text-cyan-400/80">残り時間</div>
+          <div id="countdown-timer" class="font-tech text-xs font-bold text-amber-300">00:00:00</div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-cyan-200/80 mb-3 leading-relaxed">
+        目標を達成してプレイヤーの成長を促してください。<br>
+        <span class="text-rose-400 font-bold">※未達成の場合、ペナルティクエストが発生します。</span>
+      </p>
+
+      <!-- 4つの必須デイリークエストリスト -->
+      <div id="daily-quests-list" class="space-y-2.5 mb-4">
+        <!-- JSで動的に描画 -->
+      </div>
+
+      <!-- 全達成ボーナス表示 -->
+      <div id="all-clear-banner" class="p-3 rounded-lg border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold text-cyan-300">全クエスト達成報酬</div>
+          <div class="text-[11px] text-cyan-100/80">ボーナスEXP +50 & ステータスポイント +1</div>
+        </div>
+        <span id="all-clear-status" class="font-tech text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400">未達成</span>
+      </div>
+    </section>
+
+    <!-- 3. 突発クエスト（任意追加タスク） -->
+    <section class="sys-window rounded-xl p-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2 mb-3">
+        <h2 class="text-sm font-bold tracking-wider text-cyan-300 text-glow flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-4 bg-blue-400"></span>
+          突発クエスト（任意課題）
+        </h2>
+        <button onclick="openAddQuestModal()" class="px-2.5 py-1 rounded btn-sys text-xs font-bold text-cyan-200">
+          + 追加
+        </button>
+      </div>
+
+      <div id="extra-quests-list" class="space-y-2">
+        <!-- JSで描画 -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 設定・カスタマイズ・テスト用モーダル -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="sys-window rounded-xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2.5">
+        <h3 class="font-bold text-cyan-300 tracking-wider">システム設定・管理</h3>
+        <button onclick="closeSettingsModal()" class="text-cyan-400 hover:text-white text-xl leading-none px-2">×</button>
+      </div>
+
+      <!-- プレイヤー名設定 -->
+      <div>
+        <label class="block text-xs text-cyan-300 mb-1">プレイヤー名</label>
+        <input id="input-player-name" type="text" class="w-full bg-slate-900 border border-cyan-500/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-300" placeholder="名前を入力">
+      </div>
+
+      <!-- デイリークエスト目標カスタマイズ -->
+      <div class="space-y-2">
+        <label class="block text-xs text-cyan-300">デイリークエスト目標設定</label>
+        <div id="settings-quests-inputs" class="space-y-2">
+          <!-- JSで生成 -->
+        </div>
+      </div>
+
+      <!-- ペナルティ内容カスタマイズ -->
+      <div>
+        <label class="block text-xs text-red-400 mb-1">ペナルティクエスト内容</label>
+        <input id="input-penalty-text" type="text" class="w-full bg-slate-900 border border-red-500/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-400">
+      </div>
+
+      <button onclick="saveSettings()" class="w-full py-2.5 rounded-lg btn-sys font-bold text-sm text-white">
+        設定を保存する
+      </button>
+
+      <!-- システムテスト・デバッグメニュー -->
+      <div class="pt-3 border-t border-cyan-500/20 space-y-2">
+        <div class="text-[11px] text-cyan-400/70 font-bold">システム動作確認（シミュレーション）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="simulateLevelUp()" class="py-2 px-2 rounded bg-cyan-950/60 border border-cyan-500/40 text-xs text-cyan-200 active:scale-95">
+            ✨ テストレベルアップ
+          </button>
+          <button onclick="simulatePenalty()" class="py-2 px-2 rounded bg-red-950/60 border border-red-500/40 text-xs text-red-300 active:scale-95">
+            ⚠️ ペナルティ発動テスト
+          </button>
+          <button onclick="simulateNewDay()" class="py-2 px-2 rounded bg-slate-900 border border-cyan-500/30 text-xs text-cyan-200 active:scale-95">
+            🔄 日付リセットテスト
+          </button>
+          <button onclick="resetAllData()" class="py-2 px-2 rounded bg-slate-900 border border-slate-600 text-xs text-slate-400 active:scale-95">
+            🗑️ データ初期化
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 突発クエスト追加モーダル -->
+  <div id="add-quest-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="sys-window rounded-xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2">
+        <h3 class="font-bold text-cyan-300 text-sm">突発クエスト追加</h3>
+        <button onclick="closeAddQuestModal()" class="text-cyan-400 text-xl leading-none">×</button>
+      </div>
+      <div>
+        <label class="block text-xs text-cyan-300 mb-1">クエスト内容</label>
+        <input id="input-extra-title" type="text" placeholder="例：英単語を30個覚える" class="w-full bg-slate-900 border border-cyan-500/50 rounded-lg px-3 py-2 text-sm text-white">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs text-cyan-300 mb-1">対応ステータス</label>
+          <select id="input-extra-stat" class="w-full bg-slate-900 border border-cyan-500/50 rounded-lg px-2 py-2 text-sm text-white">
+            <option value="str">筋力 (STR)</option>
+            <option value="int">知力 (INT)</option>
+            <option value="vit">体力 (VIT)</option>
+            <option value="wil">精神力 (WIL)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-cyan-300 mb-1">獲得EXP</label>
+          <select id="input-extra-exp" class="w-full bg-slate-900 border border-cyan-500/50 rounded-lg px-2 py-2 text-sm text-white">
+            <option value="20">E級 (+20 EXP)</option>
+            <option value="40" selected>C級 (+40 EXP)</option>
+            <option value="80">A級 (+80 EXP)</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="addExtraQuest()" class="w-full py-2.5 rounded-lg btn-sys font-bold text-sm text-white">
+        クエストを受注する
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. サウンドエフェクトエンジン (Web Audio API)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSystemSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'beep') {
+          // システム通知音（ピロリン♪）
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1320, now + 0.08);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'complete') {
+          // クエスト完了音
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+          osc.frequency.setValueAtTime(1046.5, now + 0.16); // C6
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        } else if (type === 'levelup') {
+          // レベルアップファンファーレ
+          const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+          notes.forEach((freq, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(freq, now + i * 0.09);
+            g.gain.setValueAtTime(0.12, now + i * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + i * 0.09);
+            o.stop(now + i * 0.09 + 0.35);
+          });
+        } else if (type === 'penalty') {
+          // 警告アラーム音
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+      } catch (e) {
+        console.warn('Audio play failed:', e);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSystemSound('beep');
+      saveState();
+    }
+
+    // ==========================================
+    // 2. データモデルと初期状態
+    // ==========================================
+    const STORAGE_KEY = 'solo_leveling_real_system_v1';
+
+    function getTodayString() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const defaultState = {
+      name: 'プレイヤー',
+      level: 1,
+      exp: 0,
+      points: 0,
+      fatigue: 0,
+      stats: {
+        str: 10, // 筋力
+        int: 10, // 知力
+        vit: 10, // 体力
+        wil: 10  // 精神力
+      },
+      // ステータス成長経験値（クエスト達成で少しずつ基礎値も上がる仕組み）
+      statProgress: {
+        str: 0,
+        int: 0,
+        vit: 0,
+        wil: 0
+      },
+      dailyQuests: [
+        { id: 'q_muscle', title: '筋トレ', target: '腕立て・腹筋・スクワット 各20回', stat: 'str', exp: 25, completed: false },
+        { id: 'q_read', title: '読書', target: '30分 または 20ページ', stat: 'int', exp: 25, completed: false },
+        { id: 'q_run', title: 'ランニング', target: '3km または 20分有酸素', stat: 'vit', exp: 25, completed: false },
+        { id: 'q_meditate', title: '瞑想', target: '10分間 呼吸に集中', stat: 'wil', exp: 25, completed: false }
+      ],
+      dailyBonusClaimed: false,
+      extraQuests: [
+        { id: 'ex_1', title: '水を2リットル飲む', stat: 'vit', exp: 20, completed: false }
+      ],
+      isPenaltyActive: false,
+      penaltyText: 'プランク 3分間 または 追加ランニング 3km',
+      lastActiveDate: getTodayString(),
+      soundEnabled: true
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return { ...defaultState, ...parsed };
+        }
+      } catch (e) {
+        console.error('Failed to load state', e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        state.soundEnabled = soundEnabled;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state', e);
+      }
+    }
+
+    // ==========================================
+    // 3. ゲームロジック（レベル・称号・日付判定）
+    // ==========================================
+    function getNextLevelExp(level) {
+      return Math.floor(100 * Math.pow(1.25, level - 1));
+    }
+
+    function getTitleAndJob(level) {
+      if (level >= 30) return { title: '影の君主', job: '影の君主' };
+      if (level >= 20) return { title: '逆境を乗り越えし者', job: 'ネクロマンサー' };
+      if (level >= 15) return { title: 'S級への挑戦者', job: 'アサシン' };
+      if (level >= 10) return { title: '不屈の開拓者', job: '剣士' };
+      if (level >= 5)  return { title: 'E級ハンター', job: '見習いハンター' };
+      return { title: '目覚めし者', job: 'なし' };
+    }
+
+    function checkDateTransition() {
+      const today = getTodayString();
+      if (state.lastActiveDate !== today) {
+        // 前日のデイリークエストが全て終わっていたかチェック
+        const allDone = state.dailyQuests.every(q => q.completed);
+        if (!allDone) {
+          state.isPenaltyActive = true;
+          playSystemSound('penalty');
+          showToast('⚠️ 前日のデイリークエスト未達成！ペナルティが発生しました。', 'danger');
+        } else {
+          showToast('🌅 新しい日が訪れました。デイリークエストが更新されました。', 'info');
+        }
+
+        // クエストリセット＆疲労度回復
+        state.dailyQuests.forEach(q => q.completed = false);
+        state.dailyBonusClaimed = false;
+        state.fatigue = Math.max(0, state.fatigue - 50);
+        state.lastActiveDate = today;
+        saveState();
+      }
+    }
+
+    function addExp(amount) {
+      state.exp += amount;
+      let leveledUp = false;
+
+      while (state.exp >= getNextLevelExp(state.level)) {
+        state.exp -= getNextLevelExp(state.level);
+        state.level += 1;
+        state.points += 3; // レベルアップごとに3ポイント付与
+        state.fatigue = Math.max(0, state.fatigue - 30); // レベルアップで疲労回復
+        leveledUp = true;
+      }
+
+      if (leveledUp) {
+        playSystemSound('levelup');
+        showToast(`🎉 レベルアップ！ LV.${state.level} に到達しました！（ポイント+3）`, 'levelup');
+      }
+    }
+
+    function addStatProgress(statKey, amount = 1) {
+      state.statProgress[statKey] = (state.statProgress[statKey] || 0) + amount;
+      // 3回該当クエストを達成するごとに基礎ステータスも+1自動上昇
+      if (state.statProgress[statKey] >= 3) {
+        state.statProgress[statKey] = 0;
+        state.stats[statKey] += 1;
+        const statNames = { str: '筋力', int: '知力', vit: '体力', wil: '精神力' };
+        showToast(`⚡ 鍛錬の成果により【${statNames[statKey]}】が +1 上昇しました！`, 'info');
+      }
+    }
+
+    // ==========================================
+    // 4. ユーザーアクション処理
+    // ==========================================
+    function toggleDailyQuest(id) {
+      if (state.isPenaltyActive) {
+        playSystemSound('penalty');
+        showToast('⚠️ ペナルティを完了するまでクエストは進行できません！', 'danger');
+        renderAll();
+        return;
+      }
+
+      const quest = state.dailyQuests.find(q => q.id === id);
+      if (!quest) return;
+
+      if (!quest.completed) {
+        quest.completed = true;
+        state.fatigue = Math.min(100, state.fatigue + 15);
+        playSystemSound('complete');
+        showToast(`[システム] 「${quest.title}」完了！ EXP +${quest.exp}`, 'info');
+        addExp(quest.exp);
+        addStatProgress(quest.stat, 1);
+
+        // 全達成ボーナス判定
+        if (state.dailyQuests.every(q => q.completed) && !state.dailyBonusClaimed) {
+          state.dailyBonusClaimed = true;
+          state.points += 1;
+          setTimeout(() => {
+            playSystemSound('levelup');
+            showToast('🏆 デイリークエスト全達成！ボーナス EXP+50 & ポイント+1 獲得！', 'levelup');
+            addExp(50);
+            renderAll();
+          }, 500);
+        }
+      } else {
+        // 誤タップ時の取り消し
+        quest.completed = false;
+        state.exp = Math.max(0, state.exp - quest.exp);
+        state.fatigue = Math.max(0, state.fatigue - 15);
+        playSystemSound('beep');
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function allocateStat(statKey) {
+      if (state.points <= 0) return;
+      state.points -= 1;
+      state.stats[statKey] += 1;
+      playSystemSound('beep');
+      saveState();
+      renderAll();
+    }
+
+    function completePenalty() {
+      state.isPenaltyActive = false;
+      state.fatigue = Math.min(100, state.fatigue + 30);
+      playSystemSound('complete');
+      showToast('✅ ペナルティクエスト完了。システム制限が解除されました。', 'info');
+      saveState();
+      renderAll();
+    }
+
+    // 突発クエスト関連
+    function toggleExtraQuest(id) {
+      const quest = state.extraQuests.find(q => q.id === id);
+      if (!quest) return;
+
+      if (!quest.completed) {
+        quest.completed = true;
+        playSystemSound('complete');
+        showToast(`[突発クエスト完了] 「${quest.title}」 EXP +${quest.exp}`, 'info');
+        addExp(quest.exp);
+        addStatProgress(quest.stat, 1);
+      } else {
+        quest.completed = false;
+        state.exp = Math.max(0, state.exp - quest.exp);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function deleteExtraQuest(id) {
+      state.extraQuests = state.extraQuests.filter(q => q.id !== id);
+      playSystemSound('beep');
+      saveState();
+      renderAll();
+    }
+
+    function addExtraQuest() {
+      const titleInput = document.getElementById('input-extra-title');
+      const statSelect = document.getElementById('input-extra-stat');
+      const expSelect = document.getElementById('input-extra-exp');
+
+      const title = titleInput.value.trim();
+      if (!title) {
+        showToast('クエスト内容を入力してください', 'danger');
+        return;
+      }
+
+      state.extraQuests.push({
+        id: 'ex_' + Date.now(),
+        title: title,
+        stat: statSelect.value,
+        exp: parseInt(expSelect.value, 10),
+        completed: false
+      });
+
+      titleInput.value = '';
+      closeAddQuestModal();
+      playSystemSound('beep');
+      showToast(`[システム] 新たな突発クエストを追加しました。`, 'info');
+      saveState();
+      renderAll();
+    }
+
+    // ==========================================
+    // 5. UIレンダリング
+    // ==========================================
+    const statLabelMap = {
+      str: { name: '筋力', color: 'text-rose-400 border-rose-500/40 bg-rose-950/40' },
+      int: { name: '知力', color: 'text-cyan-400 border-cyan-500/40 bg-cyan-950/40' },
+      vit: { name: '体力', color: 'text-emerald-400 border-emerald-500/40 bg-emerald-950/40' },
+      wil: { name: '精神力', color: 'text-purple-400 border-purple-500/40 bg-purple-950/40' }
+    };
+
+    function renderAll() {
+      // ペナルティモードのクラス切替
+      if (state.isPenaltyActive) {
+        document.body.classList.add('penalty-mode');
+        document.getElementById('penalty-section').classList.remove('hidden');
+        document.getElementById('penalty-task-text').textContent = state.penaltyText;
+        document.getElementById('status-dot').className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+      } else {
+        document.body.classList.remove('penalty-mode');
+        document.getElementById('penalty-section').classList.add('hidden');
+        document.getElementById('status-dot').className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
+      }
+
+      // ステータス基本情報
+      document.getElementById('current-date-badge').textContent = state.lastActiveDate;
+      document.getElementById('display-name').textContent = state.name;
+      document.getElementById('display-level').textContent = state.level;
+
+      const { title, job } = getTitleAndJob(state.level);
+      document.getElementById('display-title').textContent = title;
+      document.getElementById('display-job').textContent = job;
+
+      // EXPバー
+      const nextExp = getNextLevelExp(state.level);
+      const expPercent = Math.min(100, Math.round((state.exp / nextExp) * 100));
+      document.getElementById('display-exp').textContent = state.exp;
+      document.getElementById('display-next-exp').textContent = nextExp;
+      document.getElementById('exp-bar').style.width = `${expPercent}%`;
+
+      // HP / MP / 疲労度（ステータス値に応じて最大値も成長）
+      const maxHp = 100 + (state.stats.vit - 10) * 15;
+      const maxMp = 50 + (state.stats.int - 10) * 10;
+      const currentHp = Math.max(10, Math.round(maxHp * (1 - state.fatigue / 150)));
+      document.getElementById('display-hp').textContent = `${currentHp}/${maxHp}`;
+      document.getElementById('hp-bar').style.width = `${Math.round((currentHp / maxHp) * 100)}%`;
+      document.getElementById('display-mp').textContent = `${maxMp}/${maxMp}`;
+      document.getElementById('display-fatigue').textContent = `${state.fatigue}%`;
+      document.getElementById('fatigue-bar').style.width = `${state.fatigue}%`;
+
+      // 4大ステータス値とポイント振り分けボタン
+      document.getElementById('stat-str').textContent = state.stats.str;
+      document.getElementById('stat-int').textContent = state.stats.int;
+      document.getElementById('stat-vit').textContent = state.stats.vit;
+      document.getElementById('stat-wil').textContent = state.stats.wil;
+
+      const pointsBadge = document.getElementById('stat-points-badge');
+      const plusBtns = document.querySelectorAll('.stat-plus-btn');
+      if (state.points > 0) {
+        pointsBadge.classList.remove('hidden');
+        document.getElementById('display-points').textContent = state.points;
+        plusBtns.forEach(btn => btn.classList.remove('hidden'));
+      } else {
+        pointsBadge.classList.add('hidden');
+        plusBtns.forEach(btn => btn.classList.add('hidden'));
+      }
+
+      // デイリークエスト一覧描画
+      const dailyListEl = document.getElementById('daily-quests-list');
+      dailyListEl.innerHTML = '';
+      state.dailyQuests.forEach(q => {
+        const badge = statLabelMap[q.stat];
+        const card = document.createElement('label');
+        card.className = `flex items-center justify-between p-3 rounded-lg border transition cursor-pointer ${
+          q.completed 
+            ? 'bg-cyan-950/40 border-cyan-400/60 opacity-80' 
+            : 'bg-slate-900/80 border-cyan-500/30 hover:border-cyan-400/70'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center gap-3 pr-2">
+            <input type="checkbox" class="quest-check" ${q.completed ? 'checked' : ''} onchange="toggleDailyQuest('${q.id}')">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm ${q.completed ? 'line-through text-cyan-300/70' : 'text-white'}">${q.title}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded border ${badge.color}">${badge.name}</span>
+              </div>
+              <div class="text-xs text-cyan-200/75 mt-0.5">${q.target}</div>
+            </div>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <span class="font-tech text-xs font-bold ${q.completed ? 'text-cyan-400' : 'text-cyan-200'}">+${q.exp} EXP</span>
+          </div>
+        `;
+        dailyListEl.appendChild(card);
+      });
+
+      // 全達成ステータス
+      const allDone = state.dailyQuests.every(q => q.completed);
+      const clearStatusEl = document.getElementById('all-clear-status');
+      if (allDone) {
+        clearStatusEl.textContent = 'COMPLETE';
+        clearStatusEl.className = 'font-tech text-xs px-2.5 py-1 rounded bg-cyan-500 text-slate-950 font-black shadow-[0_0_10px_#00e5ff]';
+      } else {
+        const doneCount = state.dailyQuests.filter(q => q.completed).length;
+        clearStatusEl.textContent = `${doneCount} / ${state.dailyQuests.length}`;
+        clearStatusEl.className = 'font-tech text-xs px-2.5 py-1 rounded bg-slate-800 text-cyan-300';
+      }
+
+      // 突発クエスト描画
+      const extraListEl = document.getElementById('extra-quests-list');
+      extraListEl.innerHTML = '';
+      if (state.extraQuests.length === 0) {
+        extraListEl.innerHTML = `<div class="text-center py-4 text-xs text-cyan-400/50">現在受注中の突発クエストはありません</div>`;
+      } else {
+        state.extraQuests.forEach(q => {
+          const badge = statLabelMap[q.stat];
+          const item = document.createElement('div');
+          item.className = `flex items-center justify-between p-2.5 rounded-lg border ${
+            q.completed ? 'bg-slate-900/40 border-slate-700 opacity-65' : 'bg-slate-900/80 border-blue-500/30'
+          }`;
+          item.innerHTML = `
+            <label class="flex items-center gap-2.5 flex-1 cursor-pointer">
+              <input type="checkbox" class="quest-check" ${q.completed ? 'checked' : ''} onchange="toggleExtraQuest('${q.id}')">
+              <div>
+                <div class="text-xs font-bold ${q.completed ? 'line-through text-slate-400' : 'text-white'}">${q.title}</div>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="text-[9px] px-1.5 rounded border ${badge.color}">${badge.name}</span>
+                  <span class="font-tech text-[10px] text-cyan-300">+${q.exp} EXP</span>
+                </div>
+              </div>
+            </label>
+            <button onclick="deleteExtraQuest('${q.id}')" class="text-slate-500 hover:text-red-400 px-2 py-1 text-xs">削除</button>
+          `;
+          extraListEl.appendChild(item);
+        });
+      }
+    }
+
+    // ==========================================
+    // 6. モーダル・通知・タイマー制御
+    // ==========================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      let styleClass = 'bg-slate-950/95 border-cyan-400 text-cyan-100 shadow-[0_0_15px_rgba(0,229,255,0.4)]';
+      if (type === 'danger') {
+        styleClass = 'bg-red-950/95 border-red-500 text-red-100 shadow-[0_0_20px_rgba(255,23,68,0.6)]';
+      } else if (type === 'levelup') {
+        styleClass = 'bg-blue-950/95 border-amber-300 text-amber-200 shadow-[0_0_20px_rgba(255,215,0,0.5)]';
+      }
+
+      toast.className = `toast-enter max-w-sm w-full px-4 py-3 rounded-lg border text-xs font-bold tracking-wide backdrop-blur-md ${styleClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // 24時までのカウントダウンタイマー
+    function updateCountdown() {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+      const diff = midnight - now;
+
+      const h = String(Math.floor(diff / (1000 * 60 * 60))).padStart(2, '0');
+      const m = String(Math.floor((diff / (1000 * 60)) % 60)).padStart(2, '0');
+      const s = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+
+      document.getElementById('countdown-timer').textContent = `${h}:${m}:${s}`;
+    }
+
+    // 設定モーダル操作
+    function openSettingsModal() {
+      document.getElementById('input-player-name').value = state.name;
+      document.getElementById('input-penalty-text').value = state.penaltyText;
+
+      const container = document.getElementById('settings-quests-inputs');
+      container.innerHTML = '';
+      state.dailyQuests.forEach((q, idx) => {
+        container.innerHTML += `
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-cyan-200 w-20 flex-shrink-0">${q.title}</span>
+            <input id="edit-q-target-${idx}" type="text" value="${q.target}" class="flex-1 bg-slate-900 border border-cyan-500/40 rounded px-2.5 py-1.5 text-xs text-white">
+          </div>
+        `;
+      });
+
+      document.getElementById('settings-modal').classList.remove('hidden');
+      playSystemSound('beep');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      const newName = document.getElementById('input-player-name').value.trim();
+      if (newName) state.name = newName;
+
+      const newPenalty = document.getElementById('input-penalty-text').value.trim();
+      if (newPenalty) state.penaltyText = newPenalty;
+
+      state.dailyQuests.forEach((q, idx) => {
+        const val = document.getElementById(`edit-q-target-${idx}`).value.trim();
+        if (val) q.target = val;
+      });
+
+      saveState();
+      renderAll();
+      closeSettingsModal();
+      playSystemSound('beep');
+      showToast('✅ システム設定を保存しました。', 'info');
+    }
+
+    function openAddQuestModal() {
+      document.getElementById('add-quest-modal').classList.remove('hidden');
+      playSystemSound('beep');
+    }
+
+    function closeAddQuestModal() {
+      document.getElementById('add-quest-modal').classList.add('hidden');
+    }
+
+    // シミュレーション機能
+    function simulateLevelUp() {
+      closeSettingsModal();
+      addExp(getNextLevelExp(state.level) - state.exp);
+      saveState();
+      renderAll();
+    }
+
+    function simulatePenalty() {
+      closeSettingsModal();
+      state.isPenaltyActive = true;
+      playSystemSound('penalty');
+      showToast('⚠️ [シミュレーション] ペナルティクエストが発動しました！', 'danger');
+      saveState();
+      renderAll();
+    }
+
+    function simulateNewDay() {
+      closeSettingsModal();
+      state.lastActiveDate = '2000-01-01'; // 過去の日付にして日付跨ぎを強制発生
+      checkDateTransition();
+      renderAll();
+    }
+
+    function resetAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(defaultState));
+      closeSettingsModal();
+      playSystemSound('beep');
+      showToast('🗑️ プレイヤーデータを初期化しました。', 'info');
+      renderAll();
+    }
+
+    // 初期化実行
+    window.addEventListener('DOMContentLoaded', () => {
+      soundEnabled = state.soundEnabled !== undefined ? state.soundEnabled : true;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      checkDateTransition();
+      renderAll();
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+      // 1分ごとに日付変更をチェック
+      setInterval(checkDateTransition, 60000);
+    });
+  </script>
+</body>
+</html>
